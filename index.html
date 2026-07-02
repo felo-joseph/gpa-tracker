@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GPA Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14171C;
+    --panel: #1C2028;
+    --panel-border: #2A2F3A;
+    --text: #EDEFF4;
+    --text-soft: #9AA0AC;
+    --accent: #5B8CFF;
+    --accent-soft: #2A3A5C;
+    --good: #4ADE80;
+    --warn: #FBBF6B;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 44px 20px 72px;
+  }
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 30px;
+    font-weight: 600;
+    margin: 0 0 8px;
+  }
+  .sub {
+    color: var(--text-soft);
+    font-size: 14px;
+    margin: 0 0 32px;
+    line-height: 1.6;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+  }
+  th {
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-soft);
+    font-weight: 500;
+    padding: 0 8px 8px;
+  }
+  td {
+    padding: 6px 8px;
+  }
+  input[type="text"], select {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+    padding: 9px 10px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    outline: none;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  input[type="text"]::placeholder { color: #565C68; }
+  select { cursor: pointer; }
+  .row-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  button {
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 14px;
+    border: none;
+    border-radius: 6px;
+    padding: 12px 20px;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: #0B1220; }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-ghost { background: transparent; color: var(--text-soft); border: 1px solid var(--panel-border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+  .results {
+    margin-top: 32px;
+    display: none;
+    gap: 14px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .card-label {
+    font-size: 12px;
+    color: var(--text-soft);
+    margin-bottom: 6px;
+  }
+  .card-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 500;
+  }
+  .status {
+    font-size: 12px;
+    margin-top: 6px;
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .status.good { color: var(--good); background: rgba(74,222,128,0.12); }
+  .status.warn { color: var(--warn); background: rgba(251,191,107,0.12); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">first build</div>
+  <h1>GPA tracker</h1>
+  <p class="sub">Enter up to six classes with their grade and course type to calculate unweighted and weighted GPA. AP adds +1.0, Honors adds +0.5.</p>
+
+  <table>
+    <thead>
+      <tr><th>Class name</th><th>Grade</th><th>Type</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div class="row-actions">
+    <button class="btn-primary" id="calcBtn">Calculate GPA</button>
+    <button class="btn-ghost" id="resetBtn">Reset</button>
+  </div>
+
+  <div class="results" id="results">
+    <div class="card">
+      <div class="card-label">Unweighted GPA</div>
+      <div class="card-value" id="unweightedOut">–</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Weighted GPA</div>
+      <div class="card-value" id="weightedOut">–</div>
+      <span class="status" id="statusOut"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const GRADES = ["A", "B", "C", "D", "F"];
+  const POINTS = { A: 4, B: 3, C: 2, D: 1, F: 0 };
+  const rowsBody = document.getElementById('rows');
+  const results = document.getElementById('results');
+  const unweightedOut = document.getElementById('unweightedOut');
+  const weightedOut = document.getElementById('weightedOut');
+  const statusOut = document.getElementById('statusOut');
+
+  function buildRows() {
+    rowsBody.innerHTML = '';
+    for (let i = 0; i < 6; i++) {
+      const tr = document.createElement('tr');
+
+      const nameTd = document.createElement('td');
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = 'e.g. AP Statistics';
+      nameInput.id = 'name' + i;
+      nameTd.appendChild(nameInput);
+
+      const gradeTd = document.createElement('td');
+      const gradeSelect = document.createElement('select');
+      gradeSelect.id = 'grade' + i;
+      const blankOpt = document.createElement('option');
+      blankOpt.value = '';
+      blankOpt.textContent = '--';
+      gradeSelect.appendChild(blankOpt);
+      GRADES.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = g;
+        gradeSelect.appendChild(opt);
+      });
+      gradeTd.appendChild(gradeSelect);
+
+      const typeTd = document.createElement('td');
+      const typeSelect = document.createElement('select');
+      typeSelect.id = 'type' + i;
+      ['Regular', 'Honors', 'AP'].forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t;
+        opt.textContent = t;
+        typeSelect.appendChild(opt);
+      });
+      typeTd.appendChild(typeSelect);
+
+      tr.appendChild(nameTd);
+      tr.appendChild(gradeTd);
+      tr.appendChild(typeTd);
+      rowsBody.appendChild(tr);
+    }
+  }
+
+  function getClasses() {
+    const classes = [];
+    for (let i = 0; i < 6; i++) {
+      const grade = document.getElementById('grade' + i).value;
+      if (!grade) continue;
+      const type = document.getElementById('type' + i).value;
+      classes.push({ grade, type });
+    }
+    return classes;
+  }
+
+  function getUnweightedGPA(classes) {
+    if (classes.length === 0) return 0;
+    const total = classes.reduce((sum, c) => sum + POINTS[c.grade], 0);
+    return total / classes.length;
+  }
+
+  function getWeightedGPA(classes) {
+    if (classes.length === 0) return 0;
+    const total = classes.reduce((sum, c) => {
+      let bonus = 0;
+      if (c.type === 'AP') bonus = 1;
+      else if (c.type === 'Honors') bonus = 0.5;
+      return sum + POINTS[c.grade] + bonus;
+    }, 0);
+    return total / classes.length;
+  }
+
+  document.getElementById('calcBtn').addEventListener('click', () => {
+    const classes = getClasses();
+    if (classes.length === 0) {
+      alert('Select at least one grade to calculate GPA.');
+      return;
+    }
+    const unweighted = getUnweightedGPA(classes).toFixed(2);
+    const weighted = getWeightedGPA(classes);
+    unweightedOut.textContent = unweighted;
+    weightedOut.textContent = weighted.toFixed(2);
+
+    const passing = 2.0;
+    if (weighted >= passing) {
+      statusOut.textContent = 'Passing';
+      statusOut.className = 'status good';
+    } else {
+      statusOut.textContent = 'Needs improvement';
+      statusOut.className = 'status warn';
+    }
+    results.style.display = 'grid';
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    buildRows();
+    results.style.display = 'none';
+  });
+
+  buildRows();
+</script>
+</body>
+</html>
